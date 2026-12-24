@@ -116,6 +116,14 @@ FeatureCollection with an ETag. All eight are written by `ingest.layers`
 `CTA_TRAIN_KEY` and `CTA_BUS_KEY`; without them that endpoint returns 502.
 Metra arrivals are not implemented yet and return 400.
 
+**Forwarding transit to AWS.** When `TRANSIT_API_URL` and `TRANSIT_API_KEY` are
+set, the requests listed in `TRANSIT_API_FORWARD` (default
+`arrivals:bus,layers:bus-stops`) are answered by Commuter Assistant's API on AWS
+instead of this backend's own CTA client and ingested layers. Responses are
+validated against `packages/shared` first. If AWS is down or rejects the key the
+route returns 502; there is no fallback to the local data. `GET /v1/layers` still
+reports this backend's own ingest runs. To go back, unset `TRANSIT_API_URL`.
+
 `bus-stops` is by far the largest layer — about 10,000 points, roughly 2 MB of
 JSON — and no response compression is configured, so it goes over the wire
 uncompressed. Clients should rely on the ETag and the 24 h `cache-control`.

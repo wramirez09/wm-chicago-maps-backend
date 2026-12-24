@@ -22,7 +22,7 @@ export async function registerRoutes(app: FastifyInstance, { env }: { env: Env }
   await app.register(geocodeRoutes, opts);
   await app.register(areasRoutes);
   await app.register(eventsRoutes);
-  await app.register(layersRoutes);
+  await app.register(layersRoutes, opts);
   await app.register(transitRoutes, opts);
   await app.register(routeRoutes, opts);
   await app.register(modRoutes);

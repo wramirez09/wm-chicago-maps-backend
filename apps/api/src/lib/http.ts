@@ -5,6 +5,8 @@ export class UpstreamError extends Error {
     public readonly service: string,
     public readonly status: number | null,
     message: string,
+    /** Raw error body, for callers that need to tell one 4xx from another. Never sent to clients. */
+    public readonly body?: string,
   ) {
     super(`${service}: ${message}`);
     this.name = 'UpstreamError';
@@ -19,6 +21,11 @@ type Opts = RequestInit & { timeoutMs?: number; retries?: number; service: strin
  * upstream details.
  */
 export async function fetchJson<T>(url: string, opts: Opts): Promise<T> {
+  return (await fetchJsonWithEtag<T>(url, opts)).data;
+}
+
+/** `fetchJson`, plus the response's ETag for upstreams whose validators we pass on. */
+export async function fetchJsonWithEtag<T>(url: string, opts: Opts): Promise<{ data: T; etag: string | null }> {
   const { timeoutMs = 8000, retries = 1, service, ...init } = opts;
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -34,8 +41,8 @@ export async function fetchJson<T>(url: string, opts: Opts): Promise<T> {
         lastErr = new UpstreamError(service, res.status, `HTTP ${res.status}`);
         continue;
       }
-      if (!res.ok) throw new UpstreamError(service, res.status, `HTTP ${res.status}`);
-      return (await res.json()) as T;
+      if (!res.ok) throw new UpstreamError(service, res.status, `HTTP ${res.status}`, await res.text().catch(() => undefined));
+      return { data: (await res.json()) as T, etag: res.headers.get('etag') };
     } catch (err) {
       if (err instanceof UpstreamError) throw err;
       lastErr = err;
